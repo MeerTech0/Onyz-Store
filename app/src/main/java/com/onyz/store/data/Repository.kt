@@ -17,6 +17,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Cache
 import okhttp3.CacheControl
 import okhttp3.Cookie
@@ -224,17 +226,37 @@ class Repository(private val ctx: Context) {
                 return CatalogLoad(apps, mirror, cfg, "Developer Config", stars = stars)
             } catch (e: Exception) { devError = e.message ?: "Failed to load developer config." }
         } else {
-            loadCatalogFromHosts(ts = ts, mirrorEnabled = withMirror)?.let { return it }
+            loadCatalogFromHosts(ts = ts, mirrorEnabled = withMirror)?.let { return mergeOnyzApps(it) }
             if (!withMirror) {
                 loadCatalogFromHosts(
                     appsUrls = Defaults.CONFIG_URLS.map { it.replace("config.json", "apps.json") },
                     ts = ts,
                     mirrorEnabled = true,
-                )?.let { return it }
+                )?.let { return mergeOnyzApps(it) }
             }
         }
         return if (s.loadLocalData) CatalogLoad(embeddedApps(), null, null, if (useDev) "Developer Config Failed (Local Fallback)" else "Offline (Local)", devError)
         else CatalogLoad(null, null, null, if (useDev) "Developer Config Failed" else "Failed (Offline)", devError, failed = true)
+    }
+
+    /**
+     * Onyz Store's own published apps (MeerTech0/Onyz-Data, e.g. Terz) are merged into whichever
+     * upstream catalog loaded: entries with ids the catalog does not have are appended. Upstream
+     * data stays exactly as-is; a missing or broken Onyz-Data host simply changes nothing.
+     */
+    private suspend fun mergeOnyzApps(base: CatalogLoad): CatalogLoad {
+        fun idOf(e: JsonElement?): String? = runCatching { (e as? JsonObject)?.get("id")?.jsonPrimitive?.contentOrNull }.getOrNull()
+        var extra: JsonArray? = null
+        for (u in Defaults.ONYZ_APPS_URLS) {
+            val t = runCatching { Net.text(u, c = Net.catalog) }.getOrNull() ?: continue
+            extra = runCatching { json.parseToJsonElement(t) as? JsonArray }.getOrNull() ?: continue
+            break
+        }
+        val adds = extra ?: return base
+        val baseApps = base.rawApps as? JsonArray ?: return base
+        val have = baseApps.mapNotNullTo(HashSet()) { idOf(it) }
+        val merged = baseApps + adds.filter { idOf(it) !in have }
+        return if (merged.size == baseApps.size) base else base.copy(rawApps = JsonArray(merged))
     }
 
     companion object {

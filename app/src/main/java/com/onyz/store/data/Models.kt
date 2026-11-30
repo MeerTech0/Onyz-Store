@@ -143,6 +143,11 @@ object Defaults {
         "https://codeberg.org/RookieZ/Orion-Data/raw/branch/data/apps.json",
         "https://cdn.jsdelivr.net/gh/RookieEnough/Orion-Data@data/apps.json",
     )
+    /** Onyz Store's own published apps (e.g. Terz) from MeerTech0/Onyz-Data, merged into the main catalog at load time. */
+    val ONYZ_APPS_URLS = listOf(
+        "https://raw.githubusercontent.com/MeerTech0/Onyz-Data/main/apps.json",
+        "https://cdn.jsdelivr.net/gh/MeerTech0/Onyz-Data@main/apps.json",
+    )
     val MIRROR_URLS = listOf(
         "https://raw.githubusercontent.com/RookieEnough/Orion-Data/data/mirror.json",
         "https://gitlab.com/Grininja/orion-data/-/raw/data/mirror.json",
