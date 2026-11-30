@@ -1,0 +1,2 @@
+HSPLcom/onyz/store/**;->**(**)**
+Lcom/onyz/store/**;
