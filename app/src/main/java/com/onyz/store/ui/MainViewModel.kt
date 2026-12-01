@@ -709,6 +709,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         upd { it.copy(apps = apps, importedApps = imp) }
         loading = false; refreshing = false; scheduleInstalledSync()
+        hydrateUnresolved()
     }
 
     /** Fills in download URLs and version lists for installed apps from the release tier. */
@@ -735,6 +736,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val keyed = (CatalogProcessor.mirrorKeys(app) + repoPath.lowercase()).distinct().associateWith { releases }
         val resolved = withContext(Dispatchers.Default) { CatalogProcessor.processItem(app, keyed) }
         return resolved.takeIf { it.availableVersions.isNotEmpty() }
+    }
+
+    /** Fills version / size / download links for catalog apps the release tier has no data for
+     *  (e.g. Onyz-Data submissions such as Terz), resolving them live from the host API. */
+    private suspend fun hydrateUnresolved() {
+        val targets = allApps().filter {
+            it.availableVersions.isEmpty() && appRepo(it) != null &&
+                !it.id.startsWith("shizu:") && !it.id.startsWith("magisk:")
+        }
+        if (targets.isEmpty()) return
+        val resolved = withContext(Dispatchers.IO) {
+            targets.take(12).mapNotNull { resolveReleases(it) }.associateBy { it.id }
+        }
+        if (resolved.isNotEmpty()) applyResolved(resolved)
     }
 
     /** Merges freshly resolved apps back into the visible state. */

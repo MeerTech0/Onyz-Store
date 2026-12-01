@@ -181,6 +181,8 @@ class Repository(private val ctx: Context) {
     /** Parsed buckets, kept for the session. A bucket holds a few dozen repositories, so a
      *  second app in the same bucket costs no request. */
     private val bucketCache = java.util.concurrent.ConcurrentHashMap<String, Map<String, List<CatalogProcessor.Release>>>()
+    /** Live host-API answers for repos the data plane has not bucketed (e.g. Onyz-Data submissions). */
+    private val liveCache = java.util.concurrent.ConcurrentHashMap<String, List<CatalogProcessor.Release>>()
 
     /**
      * One repository's release history from tier 3 of the data plane.
@@ -191,13 +193,31 @@ class Repository(private val ctx: Context) {
         if (key.isEmpty()) return emptyList()
         val (h1, h2) = OnyzDataPlane.shardOf(key)
         val url = Defaults.DATA_BASE + "releases/$h1/$h2.json"
-        bucketCache[url]?.let { return it[key].orEmpty() }
-        val root = withContext(Dispatchers.IO) { fetchBucket(url) } ?: return emptyList()
-        val parsed = (root as? JsonObject)?.keys.orEmpty().associate { k ->
-            k.lowercase() to CatalogProcessor.releasesFromBucket(k, root)
+        bucketCache[url]?.let { if (it.containsKey(key)) return it[key].orEmpty() }
+        val root = withContext(Dispatchers.IO) { fetchBucket(url) }
+        if (root != null) {
+            val parsed = (root as? JsonObject)?.keys.orEmpty().associate { k ->
+                k.lowercase() to CatalogProcessor.releasesFromBucket(k, root)
+            }
+            bucketCache[url] = parsed
+            parsed[key]?.let { return it }
         }
-        bucketCache[url] = parsed
-        return parsed[key].orEmpty()
+        // The data plane has no bucket for this repo (e.g. Onyz-Data listings): resolve live from the host API.
+        return liveReleases(key)
+    }
+
+    /** Live release history straight from the GitHub API, cached for the session. */
+    private suspend fun liveReleases(key: String): List<CatalogProcessor.Release> {
+        liveCache[key]?.let { return it }
+        if ('/' !in key) return emptyList()
+        val got = withContext(Dispatchers.IO) {
+            runCatching {
+                val text = Net.text("https://api.github.com/repos/$key/releases?per_page=30", c = Net.catalog)
+                CatalogProcessor.releasesFrom(json.parseToJsonElement(text))
+            }.getOrNull().orEmpty()
+        }
+        if (got.isNotEmpty()) liveCache[key] = got
+        return got
     }
 
     /** Every host that serves raw GitHub, so a network that blocks raw.githubusercontent still works. */
