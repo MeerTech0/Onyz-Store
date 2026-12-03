@@ -15,8 +15,8 @@ android {
         applicationId = "com.onyz.store"
         minSdk = 24
         targetSdk = 35
-        versionCode = 44
-        versionName = "3.0.2"
+        versionCode = 45
+        versionName = "3.0.3"
         // Phones and TVs are ARM; the x86 builds of the native libraries only served emulators
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

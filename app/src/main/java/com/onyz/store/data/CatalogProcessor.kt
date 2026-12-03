@@ -262,8 +262,14 @@ object CatalogProcessor {
         return apps.map { a -> a.copy(stars = if (stars != null) githubKey(a)?.let(stars::get) else prev[a.id]) }
     }
 
+    /** Onyz Store ships its own updates from MeerTech0 — upstream's store app must never appear in the catalog. */
+    private fun isSevered(a: AppItem): Boolean =
+        a.id.equals("orion-store", true) ||
+            a.name.equals("Orion Store", true) ||
+            "${a.downloadUrl} ${a.repoUrl.orEmpty()} ${a.githubRepo.orEmpty()}".contains("Orion-Store", ignoreCase = true)
+
     fun process(rawApps: JsonElement?, mirror: Map<String, List<Release>>): List<AppItem> =
-        (rawApps as? JsonArray).orEmpty().mapNotNull(::sanitizeApp).map { processItem(it, mirror) }
+        (rawApps as? JsonArray).orEmpty().mapNotNull(::sanitizeApp).filterNot(::isSevered).map { processItem(it, mirror) }
 
     fun search(q: String, category: String, sort: SortOption, apps: List<AppItem>): List<AppItem> {
         val t = q.trim()

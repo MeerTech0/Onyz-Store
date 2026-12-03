@@ -122,10 +122,8 @@ object Defaults {
     const val STARS_JSON = "https://raw.githubusercontent.com/RookieEnough/Orion-Data/data/stars.json"
     /** GitHub first, then GitLab, Codeberg, and JSDelivr mirrors for networks blocking or throttling a host. */
     val CONFIG_URLS = listOf(
-        "https://raw.githubusercontent.com/RookieEnough/Orion-Data/main/config.json",
-        "https://gitlab.com/Grininja/orion-data/-/raw/main/config.json",
-        "https://codeberg.org/RookieZ/Orion-Data/raw/branch/main/config.json",
-        "https://cdn.jsdelivr.net/gh/RookieEnough/Orion-Data@main/config.json",
+        "https://raw.githubusercontent.com/MeerTech0/Onyz-Data/main/config.json",
+        "https://cdn.jsdelivr.net/gh/MeerTech0/Onyz-Data@main/config.json",
     )
     /**
      * The tiered data plane. Release history is no longer one monolithic mirror.json:
